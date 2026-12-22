@@ -27,6 +27,9 @@ body{background:var(--soot);color:var(--ash);font-family:var(--f-body);font-size
 button{font:inherit;color:inherit;cursor:pointer}
 input,select,textarea{font:inherit;color:var(--ash);background:var(--soot);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 textarea{width:100%;min-height:90px;resize:vertical;line-height:1.45}
+.notesbtn{position:relative}.notesbtn .ncount{position:absolute;top:-4px;right:-4px;background:var(--amber,#c8892f);color:#14120f;border-radius:9px;font-size:11px;line-height:16px;min-width:16px;padding:0 4px;font-weight:700}
+.jot{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}.jot .t{flex:1;white-space:pre-wrap;word-break:break-word}
+.jot .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:9px;border:1px solid var(--line);cursor:pointer;white-space:nowrap}.jot .k.day{color:var(--amber,#c8892f)}
 input[type=number]{width:72px;font-family:var(--f-mono)}
 :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
@@ -548,6 +551,7 @@ function DEF(){
    backstory:"Raised by a patient foster mother who encouraged his obsession with clockwork, Flint left the gnomish burrows at sixteen in pursuit of discovery. For fifteen years he repaired city mechanisms, calibrated astronomical devices and designed security systems, and his Investigator instincts grew sharp: he notices the misplaced cog others overlook. His habit of getting lost in a puzzle has led to close calls with disgruntled clients and cave-ins.",
    session:""
   },
+  jot:[],
   log:[], rolls:[]
  };
 }
@@ -871,6 +875,7 @@ function renderTop(){
   <div class="gauge stress"><div class="lab info" data-act="stressInfo">Stress ${S.stress}/5</div><div class="pips">${pips(S.stress,5,"st")}</div><div class="ctl"><button class="mini" data-act="stress" data-d="-1">−</button><button class="mini" data-act="stress" data-d="1">+</button></div></div>
   <div class="hdrctl">
   <button class="combatsw ${combat?"on":""}" data-act="combatToggle" aria-pressed="${combat}"><span class="lab">${combat?"In combat":"Combat"}</span><span class="sw"></span></button>
+  <button class="setbtn2 notesbtn" data-act="notes" aria-label="Notes" title="Notes">✎${(S.jot||[]).length?`<span class="ncount">${S.jot.length}</span>`:""}</button>
   <button class="setbtn2" data-act="settings" aria-label="Settings" title="Settings">⚙</button>
   </div>
  </div>
@@ -925,7 +930,7 @@ function renderSheet(){
      <dt>XP</dt><dd class="num">${B().xp.toLocaleString()} / ${B().nextXp.toLocaleString()} <span class="dim small">(${Math.max(0,B().nextXp-B().xp).toLocaleString()} to level ${B().level+1})</span></dd>
      <dt>Max HP</dt><dd class="num">${maxHp()} <span class="dim small">(${B().maxHp} base${S.hp.bonus?` + ${S.hp.bonus} until long rest`:""}${S.hp.red?` − ${S.hp.red} drained`:""}${S.hp.redDay?` − ${S.hp.redDay} until long rest`:""}${S.exh>=4?", halved by exhaustion":""})</span></dd>
      <dt>Modifications</dt><dd>${modsUsed()} / ${modCap()} built <span class="small muted">${INF.filter(f=>S.mods[f.k]&&S.mods[f.k].built).map(f=>esc(f.n)+(S.mods[f.k].holder==="flint"?" (you)":" ("+(esc(S.mods[f.k].ally)||"an ally")+")")).join(" · ")}</span> <button class="btn sm" data-act="tab" data-k="mods">Manage</button></dd>
-     <dt>Hit dice</dt><dd class="num">${B().level-S.hdUsed} of ${B().level} d8 (+${M("con")} each)</dd>
+     <dt>Hit dice</dt><dd class="num tap" data-act="hpModal" style="cursor:pointer;text-decoration:underline dotted">${B().level-S.hdUsed} of ${B().level} d8 (+${M("con")} each)</dd>
     </div>
     ${e?`<div class="sep"></div><div class="edit">
       <h3>Base stats</h3>
@@ -1517,6 +1522,11 @@ function hpModal(){
   <div class="btns" style="margin-bottom:8px"><select id="kp-type" data-act-change="kpType">${dtypes.map(t=>`<option value="${t}" ${KP.type===t?"selected":""}>${t||"Damage type (optional)"}</option>`).join("")}</select>
    <span class="small muted">${KP.type==="fire"?"Fire: resistance halves it automatically.":""}</span></div>
   <div class="btns"><button class="btn red" data-act="kpApply" data-k="dmg">Take damage</button><button class="btn ok" data-act="kpApply" data-k="heal">Heal</button><button class="btn ecto" data-act="kpApply" data-k="temp">Set temp HP</button><button class="btn ok" data-act="kpApply" data-k="bonus">Add to max HP</button><button class="btn red" data-act="kpApply" data-k="redDay">Lower max HP until long rest</button><button class="btn red" data-act="kpApply" data-k="red">Lower max HP until lifted</button>${S.hp.red?`<button class="btn" data-act="kpApply" data-k="redUndo">Restore max HP</button>`:""}<button class="btn" data-act="close">Close</button></div>
+  <div class="sep"></div><h3>Hit dice</h3>
+  <div class="btns" style="align-items:center"><button class="btn sm" data-act="hdAdj" data-d="-1" aria-label="One fewer hit die" ${B().level-S.hdUsed>0?"":"disabled"}>−</button><span class="num" style="min-width:5.5em;text-align:center"><b>${B().level-S.hdUsed}</b> of ${B().level} left</span><button class="btn sm" data-act="hdAdj" data-d="1" aria-label="One more hit die" ${S.hdUsed>0?"":"disabled"}>+</button>
+   <button class="btn ok" data-act="hdHp" ${B().level-S.hdUsed>0?"":"disabled"}>${PERSON()?"Enter a hit die roll":"Spend a hit die"}</button></div>
+  <p class="small muted" style="margin:4px 0 0">Spending heals 1d8 ${sg(M("con"))}. − and + only change the count, without healing.</p>
+  <div id="hdres2"></div>
   ${S.hp.cur===0?`<div class="sep"></div><h3>Death saves</h3><div class="btns"><span class="dsave">Successes ${[0,1,2].map(i=>`<span class="use ${i<S.ds.s?"":"spent"}" data-act="ds" data-k="s" data-i="${i}"></span>`).join("")}</span><span class="dsave">Failures ${[0,1,2].map(i=>`<span class="use ${i<S.ds.f?"":"spent"}" data-act="ds" data-k="f" data-i="${i}" style="${i<S.ds.f?"background:var(--blood);border-color:var(--blood)":""}"></span>`).join("")}</span><button class="btn sm" data-act="dsRoll">Roll death save</button></div>`:""}
   <div id="kpmsg"></div>`);
 }
@@ -1760,7 +1770,19 @@ function diceModal(){
   <div class="btns" style="margin-top:12px"><button class="btn pri" data-act="dtRoll">Roll ${lbl}</button><button class="btn" data-act="close">Close</button></div>
   <div style="margin-top:8px">${UI.dtLast||""}</div>`);
 }
-function afterHD(html){ if(UI.restOpen){ UI.hdLast=html; closeModal(); render(); } else { restModal("short"); document.getElementById("hdres").innerHTML=html; } }
+function notesModal(){
+ const L=(S.jot||[]), when=t=>new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+ const row=n=>`<div class="jot"><div class="t">${esc(n.t)}<div class="small dim">${when(n.at)}</div></div><span class="k ${n.keep?"":"day"}" data-act="jotKeep" data-id="${n.id}" title="Tap to switch">${n.keep?"Kept":"Until long rest"}</span><button class="btn sm" data-act="jotDel" data-id="${n.id}" aria-label="Delete note">✕</button></div>`;
+ const day=L.filter(n=>!n.keep), keep=L.filter(n=>n.keep);
+ modal(`<h2>Notes</h2>
+  <textarea id="jot-new" style="min-height:70px" placeholder="Write a note"></textarea>
+  <div class="btns" style="margin-top:6px"><button class="btn pri" data-act="jotAdd" data-keep="0">Add until long rest</button><button class="btn" data-act="jotAdd" data-keep="1">Add and keep</button></div>
+  ${day.length?`<h3>Until the next long rest</h3>${day.map(row).join("")}`:""}
+  ${keep.length?`<h3>Kept</h3>${keep.map(row).join("")}`:""}
+  ${L.length?"":`<p class="small muted">No notes yet. Notes "until long rest" clear themselves when you finish a long rest; kept notes stay until you delete them.</p>`}
+  <div class="btns" style="margin-top:10px"><button class="btn" data-act="close">Close</button></div>`);
+}
+function afterHD(html){ if(UI.hdFromHp && !UI.restOpen){ UI.hdFromHp=false; KP={v:"",type:KP.type||"",res:false}; hpModal(); const el=document.getElementById("hdres2"); if(el) el.innerHTML=html; return; } UI.hdFromHp=false; if(UI.restOpen){ UI.hdLast=html; closeModal(); render(); } else { restModal("short"); document.getElementById("hdres").innerHTML=html; } }
 // Pick one of several descriptions at random, never the same one twice in a row.
 const LASTPICK={};
 function pick(arr,key){ if(!Array.isArray(arr)) return arr||""; if(arr.length<2) return arr[0]||""; let i; do{ i=Math.floor(Math.random()*arr.length); }while(i===LASTPICK[key]); LASTPICK[key]=i; return arr[i]; }
@@ -1997,6 +2019,12 @@ const ACT = {
   const r=roll("1d8+"+M("con")), g=Math.max(1,r.total); use(g); UI.hdLast=`<div class="rollcard"><div class="big" style="color:var(--heal)">+${g}</div><div class="small dim">${showParts(r)} · HP ${S.hp.cur}/${maxHp()}</div></div>`; save(); render(); },
  lrPack:()=>{ if(S.scrap<25){ toastModal("Not enough scrap",`<p>Rebuilding the Æther-Pack needs 25 gp of materials. You have ${S.scrap} gp.</p>`); return; } S.scrap-=25; logEv("Rebuilt the Æther-Pack (25 gp)"); S.lr.done.pack=true; save(); render(); },
  lrTog:(d,el)=>el.classList.toggle("on"),
+ notes:()=>notesModal(),
+ jotAdd:d=>{ const el=document.getElementById("jot-new"); const t=(el&&el.value||"").trim(); if(!t){ if(el) el.focus(); return; } S.jot=S.jot||[]; S.jot.unshift({id:Math.random().toString(36).slice(2,10),t,keep:d.keep==="1",at:Date.now()}); save(); render(); notesModal(); },
+ jotKeep:d=>{ const n=(S.jot||[]).find(x=>x.id===d.id); if(!n) return; n.keep=!n.keep; save(); render(); notesModal(); },
+ jotDel:d=>{ S.jot=(S.jot||[]).filter(x=>x.id!==d.id); save(); render(); notesModal(); },
+ hdHp:()=>{ if(B().level-S.hdUsed<=0) return; UI.hdFromHp=true; logEv("Spent a hit die outside a rest"); ACT.hd(); },
+ hdAdj:d=>{ const n=Math.max(0,Math.min(B().level,S.hdUsed-(+d.d))); if(n===S.hdUsed) return; S.hdUsed=n; logEv(`Hit dice set to ${B().level-n} of ${B().level}`); save(); render(); KP={v:"",type:KP.type||"",res:false}; hpModal(); },
  hd:()=>{ if(B().level-S.hdUsed<=0) return;
   if(PERSON()){ askRolls("Spend a hit die",`<div class="tell">Roll <b>1d8 ${sg(M("con"))}</b> (minimum 1).</div>`,[{k:"h",label:`Total of 1d8${sg(M("con"))}`}],v=>{ S.hdUsed++; const g=Math.max(1,v.h); heal(g); save(); render(); afterHD(`<div class="rollcard"><div class="big" style="color:var(--heal)">+${g}</div><div class="small dim">HP ${S.hp.cur}/${maxHp()}</div></div>`); return false; }); return; }
   S.hdUsed++; const r=roll("1d8+"+M("con")); const g=Math.max(1,r.total); heal(g); save(); render(); afterHD(`<div class="rollcard"><div class="big" style="color:var(--heal)">+${g}</div><div class="small dim">${showParts(r)}</div></div>`); },
@@ -2005,6 +2033,7 @@ const ACT = {
   let sum=[`${dep} gadgets reset`,"Guiding Spark back"];
   if(d.k==="long"){
    const clr=document.getElementById("lr-stress").classList.contains("on"), keep=document.getElementById("lr-keep").classList.contains("on"), dawn=document.getElementById("lr-dawn").classList.contains("on"), tmp=document.getElementById("lr-temp").classList.contains("on");
+   { const gone=(S.jot||[]).filter(n=>!n.keep).length; if(gone){ S.jot=S.jot.filter(n=>n.keep); sum.push(`${gone} note${gone>1?"s":""} for the day cleared`); logEv(`Long rest: ${gone} day note${gone>1?"s":""} cleared`); } }
    if(S.hp.redDay){ sum.push(`max HP back up by ${S.hp.redDay}`); logEv(`Max HP −${S.hp.redDay} ended (long rest)`); S.hp.redDay=0; }
    if(S.hp.bonus){ sum.push(`extra ${S.hp.bonus} max HP ended`); logEv(`Extra ${S.hp.bonus} max HP ended (long rest)`); S.hp.bonus=0; }
    S.hp.cur=Math.min(S.hp.cur,maxHp()); if(tmp) S.hp.temp=0; S.ds={s:0,f:0};
